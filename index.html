@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Boray 机翼测量工装 HMI 操作手册。7 个章节，60 段短视频。跟随真实界面，从连接模拟 PLC、记录测量到查看机翼受力。">
+<title>Boray HMI · 机翼测量工装操作手册</title>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script defer src="lessons.js"></script>
+<script defer src="codes.js"></script>
+<script defer src="guide.js"></script>
+</head>
+<body>
+<a class="skip" href="#lesson">跳到视频</a>
+<header class="topbar">
+  <div class="top-inner">
+    <button class="square mobile" id="menu-toggle" aria-expanded="false" aria-controls="rail" aria-label="章节目录" data-icon="menu"></button>
+    <a class="wordmark" href="#overview-views"><img src="assets/mark.svg" width="34" height="34" alt="">Boray <b>HMI</b></a>
+    <span class="product">机翼测量工装操作手册</span>
+    <div class="tools">
+      <button class="search" id="search-open" aria-label="搜索全部视频"><span data-icon="search"></span><span>搜索操作、参数或信号</span><kbd>/</kbd></button>
+      <button id="qr-open" class="top-qr" aria-label="手机查看"><span data-icon="qr"></span><span>手机查看</span></button>
+    </div>
+  </div>
+</header>
+<div id="shade" hidden></div>
+<div class="shell">
+  <aside id="rail" aria-label="手册导航">
+    <div class="rail-top"><span>章节目录</span><button class="square mobile" id="menu-close" aria-label="关闭目录" data-icon="close"></button></div>
+    <nav id="chapters" aria-label="全部章节"></nav>
+    <div class="rail-line"></div>
+    <button id="start" class="route"><span data-icon="route"></span><span><strong>首次使用</strong><small>跟做一次模拟测量</small></span><span data-icon="right"></span></button>
+    <div class="read-progress">
+      <div><span>观看进度</span><span id="watched"></span></div>
+      <progress value="0" id="progress"></progress>
+      <button class="resume" hidden id="resume">继续上次观看<span data-icon="right"></span></button>
+    </div>
+  </aside>
+  <main id="lesson" tabindex="-1">
+    <div class="chapter-head">
+      <div class="chapter-tag"><span id="num"></span><i></i><span id="totals"></span></div>
+      <div class="headline"><h1 id="heading"></h1><button class="mobile choose" id="browse">全部章节<span data-icon="down"></span></button></div>
+      <p id="chapter-desc"></p>
+    </div>
+    <div class="layout">
+      <section id="player" aria-label="视频播放器">
+        <div class="screen">
+        <video playsinline muted preload="none" id="video" tabindex="0"></video>
+        <button id="cover" class="cover" aria-label="播放视频">
+          <span class="graphic"></span><span class="mesh"></span>
+          <span class="cover-content">
+            <span class="cover-label"><i></i><span id="cover-index"></span></span>
+            <strong id="cover-title"></strong>
+            <span id="cover-tag"></span>
+            <span class="play-row"><span class="play" data-icon="play"></span><b>播放演示</b><span id="cover-length"></span></span>
+          </span>
+        </button>
+        <div id="problem" hidden><p>视频暂时无法播放</p><button id="retry">重新加载</button><a id="direct">打开视频文件</a></div>
+        <span class="paused" hidden id="paused" data-icon="play"></span>
+        </div>
+        <div id="transport" hidden>
+          <button id="toggle" type="button" aria-label="暂停"></button>
+          <time id="clock">00:00</time>
+          <input type="range" min="0" step="0.01" max="1" value="0" id="seek" aria-label="视频播放进度">
+          <time id="end"></time>
+          <button id="speed" aria-label="切换播放速度" title="切换播放速度">1×</button>
+          <button id="expand" aria-label="全屏播放" data-icon="full"></button>
+        </div>
+      </section>
+      <section class="playlist box" aria-label="视频列表">
+        <div class="list-head"><h2>本章视频 <span id="place"></span></h2><button type="button" role="switch" aria-checked="false" id="autoplay">连播<span></span></button></div>
+        <div id="items"></div>
+      </section>
+      <section class="notes">
+        <div class="lesson-line"><h2 id="lesson-title"></h2><button id="share" class="share"><span data-icon="share"></span>分享</button></div>
+        <p id="description"></p>
+        <div class="steps box">
+          <div class="steps-head"><h3>操作步骤</h3><span>点击步骤跳转播放</span></div>
+          <ol id="steps"></ol>
+        </div>
+        <div id="adjacent"></div>
+      </section>
+      <aside id="related" aria-label="相关操作">
+        <h3>相关操作</h3>
+        <div id="links"></div>
+      </aside>
+    </div>
+    <footer><span data-icon="info"></span><p>视频使用本机模拟 PLC 和演示数据，部分等待过程已缩短。现场操作请遵循项目规程，以实际点表、联锁和设备反馈为准。</p></footer>
+  </main>
+</div>
+<dialog id="search-dialog" aria-labelledby="search-caption">
+  <h2 class="sr" id="search-caption">搜索全部视频</h2>
+  <div class="search-field"><span data-icon="search"></span><input type="search" placeholder="查找视频、步骤或信号，如 StartRecord" id="query" autocomplete="off" aria-label="输入搜索词"><button data-icon="close" aria-label="关闭搜索" class="square dismiss"></button></div>
+  <div id="matches" aria-live="polite"></div>
+</dialog>
+<dialog id="share-dialog" aria-labelledby="share-title">
+  <div class="dialog-head"><h2 id="share-title">手机查看</h2><button class="square dismiss" aria-label="关闭分享" data-icon="close"></button></div>
+  <p id="share-caption"></p>
+  <canvas id="qr" width="246" height="246" aria-label="扫码打开手册"></canvas>
+  <span class="scan">用手机扫描二维码打开</span>
+  <div class="address"><input id="link" aria-label="分享链接" readonly><button id="copy">复制链接</button></div>
+</dialog>
+<dialog id="route-dialog" aria-labelledby="route-title">
+  <div class="dialog-head"><h2 id="route-title">跟做一次模拟测量</h2><button data-icon="close" class="square dismiss" aria-label="关闭引导"></button></div>
+  <p>准备好 HMI 和本机模拟 PLC。已完成激活和登录时，可以直接从第 3 步开始。</p>
+  <div id="route-list"></div>
+  <button id="route-play"><span data-icon="play"></span>按顺序播放</button>
+</dialog>
+<noscript>请启用 JavaScript 查看各章短视频，也可以直接打开 media 文件夹播放 MP4。</noscript>
+</body>
+</html>
