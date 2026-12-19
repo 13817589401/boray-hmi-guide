@@ -26,7 +26,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const chapters=guideChapters;
 const all=chapters.flatMap((ch,c)=>ch.items.map((s,j)=>Object.assign(s,{c,j,ch:ch.id})));
 const lookup=id=>all.find(s=>s.id===id);
-const video=$('video'),cover=$('cover'),player=$('player'),items=$('items'),route=['setup-activation','setup-admin','setup-link','overview-views','auto-choice','auto-vin','auto-record','auto-result','hist-export'];
+const video=$('video'),cover=$('cover'),player=$('player'),items=$('items'),route=['setup-activation','setup-admin','setup-link','overview-views','auto-choice','auto-vin','auto-record','auto-flags','auto-result','hist-export'];
 const links={
  overview:['setup-link','auto-choice','manual-trend','log-limit'],
  auto:['setup-link','hist-query','hist-export','log-fault'],
@@ -281,4 +281,3 @@ window.addEventListener('resize',()=>{if(innerWidth>1040&&document.body.classLis
 window.addEventListener('hashchange',()=>{if(location.hash!=='#lesson')select(location.hash.slice(1))});
 select(location.hash.slice(1),false,false,false);
 })();
-
