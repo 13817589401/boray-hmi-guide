@@ -26,7 +26,54 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const chapters=guideChapters;
 const all=chapters.flatMap((ch,c)=>ch.items.map((s,j)=>Object.assign(s,{c,j,ch:ch.id})));
 const lookup=id=>all.find(s=>s.id===id);
-const video=$('video'),cover=$('cover'),player=$('player'),items=$('items'),route=['setup-activation','setup-admin','setup-link','overview-views','auto-choice','auto-vin','auto-record','auto-flags','auto-result','hist-export'];
+const video=$('video'),cover=$('cover'),player=$('player'),items=$('items');
+const routes=[
+ {name:'模拟测量',note:'打开 HMI 与本机模拟 PLC。已登录管理员可从第 3 步连接。练习两路记录，最后按时间核对批次并导出。',ids:[
+  'setup-activation','setup-admin','setup-link','overview-views','overview-force','auto-modes','auto-choice','auto-lift',
+  'auto-record','auto-flags','auto-vin','auto-result','hist-quality','hist-table','hist-export']},
+ {name:'逐项激活',note:'用已有管理员账号登录。每次只追加一项，检查前一项仍可用，再验证新入口。三项授权可独立开通。',ids:[
+  'setup-activation','setup-login','setup-grants','setup-link','hist-demo','hist-surface','setup-cadgrant','hist-wall',
+  'setup-analysisgrant','hist-case','hist-time','hist-raw']},
+ {name:'单台调试',note:'仅在本机模拟 PLC 上练习，先结束两路记录。视频中的步长和工作位取自示例，操作时核对当前工装的参数与反馈。',ids:[
+  'setup-link','overview-detail','manual-select','manual-axis','manual-trend','manual-auto','param-copy','param-check','param-save',
+  'manual-step','manual-jog','manual-reset','auto-reset']},
+ {name:'三维分析',note:'准备好三项扩展。连接模拟器，清除 VIN，停止记录。前半段核对几何与测点，后半段用参考批次复查载荷差异。',ids:[
+  'setup-xy','setup-model','setup-point1','setup-point2','hist-demo','hist-query','hist-surface','hist-camera','hist-vectors',
+  'hist-slider','hist-wall','hist-layers','hist-focus','hist-case','hist-map','hist-balance','hist-link','hist-time',
+  'hist-raw','hist-review','hist-window','hist-gap']},
+ {name:'故障追溯',note:'在模拟器设置故障、力超限和离线。核对故障来源，再根据时间查工装状态、操作人和登录记录。',ids:[
+  'overview-filter','log-fault','manual-reset','overview-limit','log-limit','log-export','log-outage','log-device',
+  'setup-heart','log-operator','log-login']},
+ {name:'工程维护',note:'账号与备份由管理员管理。恢复演练只用隔离测试库。最后两段由工程人员断开 PLC 后检查草稿，无需保存。',ids:[
+  'setup-login','setup-operator','setup-backup-plan','setup-backup-export','setup-restore','setup-binding','setup-errors']}
+];
+let route=routes[0].ids,routeIndex=0;
+const signals={
+ 'overview-views':'ActPosition 是各轴实际位置。Torque_X、Torque_Y、Torque_Z 是各向读数，HMI 用同一帧的三个分量计算合力。',
+ 'overview-filter':'各台 LifeBit 是工装心跳。现场暂按电平变化判断状态，单次读到 0 不足以判定离线。',
+ 'overview-limit':'PS_MaxForce_X、PS_MaxForce_Y、PS_MaxForce_Z 对应三向上限。各分量分别按绝对值比较。现场只对已读到有效上限的工装作比较，未着色也可能是缺少上限。',
+ 'auto-modes':'AutoMode_Button 和 ManualMode_Button 分别请求自动、手动模式。工装模式看 CurrentMode 回读。',
+ 'auto-choice':'WorkSelect 是参与工装数组。现场需先确认起始下标。选中写 1，取消写 0，只写发生变化的位。',
+ 'auto-lift':'AutoWork_Button 请求自动顶升，AutoHome_Button 请求自动回原位。写入后回读命令位，实际位置要另看 ActPosition。',
+ 'auto-reset':'Reset_Button 发总复位请求。HMI 随后读取工装故障状态，故障位由 PLC 处理。',
+ 'auto-record':'StartRecord 由 HMI 持续读取。手动记录由 HMI 独立控制，不修改这个信号。',
+ 'auto-flags':'两路共用同一轮采样。StartRecord 只控制自动批次，结束手动记录不会清除 PLC 的信号。',
+ 'auto-vin':'确认 VIN 时向 BodyVIN 写入编号并回读。「清除 VIN」清空本机确认值。',
+ 'manual-select':'CB_Device_Select 选择工装，CB_Axis_Select 选择操作轴。核对反馈编号 DeviceNO 和工装模式 CurrentMode。',
+ 'manual-axis':'各轴 SB_Servo 反馈中，AxisWarn 表示驱动报警，Lockout 表示接通禁止，Error 表示组故障。ActWarn 为报警号，ActFault 为故障码。',
+ 'manual-auto':'CB_WorkAuto_Button 和 CB_HomeAuto_Button 分别请求单台去工作位和回原位。通过 AxisPosOk 核对目标到位。',
+ 'manual-step':'CB_ForwordManual_Button 请求正向单步，CB_BackwordManual_Button 请求反向单步。步距来自所选轴的 PS_MovementOnce 参数。',
+ 'manual-jog':'正向点动位 CB_JogFMaintenance_Button 和反向点动位 CB_JogBMaintenance_Button 按当前电平取反并回读。寻参看 AxisRef 反馈。',
+ 'manual-reset':'CB_Reset_Button 只向选定工装发复位请求。检查 AxisError（轴故障）及 ActFault（故障码）。',
+ 'param-copy':'现场读取时先写入并核对 DeviceSelectNo（参数工装号），等待 PS_Read 刷新。复制只填入修改栏，当前不写 PS_Copy。',
+ 'param-check':'PS_Read 是当前工装的共享参数区。切换目标后先读新值，再逐项与保留的修改栏对照。',
+ 'param-save':'现场先核对目标，整组写入 PS_Write 并回读核对整组数据，再置位 PS_ComfirOK（参数确认），等 PLC 清位后复核 PS_Read。',
+ 'hist-quality':'检查 TorqueSensor_ComStatu（传感器通讯码）和工装在线状态。数据完整性由 HMI 按实际取得的读数判定。',
+ 'log-fault':'工装 Error（总故障）有效后解析 ErrorList 的明细位。轴故障码 ActFault 也进入故障日志。',
+ 'setup-link':'HMI 只连接一台汇总 PLC。CB.LifeBit 为现场汇总心跳候选，翻转方向与周期需在联调时核实。',
+ 'setup-binding':'Data_HMI 主块与各工装反馈块分开配置。主块 DB 号未确认时留空，现场读写须先核实点表。',
+ 'setup-errors':'ErrorList 存放故障位。HMI 根据置位项查找本机故障文本。'
+};
 const links={
  overview:['setup-link','auto-choice','manual-trend','log-limit'],
  auto:['setup-link','hist-query','hist-export','log-fault'],
@@ -39,20 +86,36 @@ const links={
 const chosenLinks={
  'overview-force':['overview-limit','manual-trend','hist-vectors'],
  'overview-limit':['log-limit','overview-force','param-copy'],
- 'auto-record':['auto-vin','auto-result','hist-export'],
+ 'auto-record':['auto-flags','auto-vin','auto-result','hist-export'],
+ 'auto-flags':['auto-result','hist-quality','hist-export'],
+ 'auto-choice':['auto-modes','auto-lift','setup-binding'],
+ 'manual-jog':['manual-select','manual-reset','log-operator'],
+ 'manual-axis':['manual-reset','log-fault','manual-trend'],
+ 'manual-auto':['auto-lift','manual-step','manual-trend'],
+ 'param-copy':['param-check','param-save','setup-binding'],
+ 'param-check':['param-save','param-copy','manual-step'],
+ 'param-save':['manual-step','log-operator','param-copy'],
+ 'hist-quality':['log-outage','hist-gap','hist-export'],
+ 'hist-export':['auto-result','hist-query','log-export'],
  'hist-case':['hist-time','hist-raw','hist-window'],
  'hist-time':['hist-case','hist-raw','hist-gap'],
  'hist-surface':['hist-camera','hist-slider','hist-wall'],
  'hist-link':['hist-map','hist-balance','hist-raw'],
  'hist-focus':['hist-wall','hist-layers','setup-point2'],
- 'setup-grants':['setup-activation','setup-admin','setup-login'],
- 'setup-link':['setup-heart','auto-vin','auto-record'],
- 'log-limit':['overview-limit','log-fault','log-device']
+ 'setup-grants':['setup-xy','hist-demo','hist-surface','setup-cadgrant'],
+ 'setup-cadgrant':['setup-model','hist-wall','setup-analysisgrant'],
+ 'setup-analysisgrant':['hist-case','hist-time','hist-review'],
+ 'setup-link':['setup-heart','overview-views','auto-record'],
+ 'setup-binding':['setup-errors','param-copy','auto-choice'],
+ 'setup-errors':['setup-binding','log-fault','log-export'],
+ 'log-fault':['manual-reset','setup-errors','log-export'],
+ 'log-limit':['overview-limit','log-fault','log-export']
 };
 const fill=(id,txt)=>{$(id).textContent=txt};
 const pad=n=>String(n).padStart(2,'0');
 const time=s=>pad(Math.floor(s/60))+':'+pad(Math.floor(s%60));
 const fmt=s=>time(Math.round(s));
+fill('course-count',chapters.length+' 章 · '+all.length+' 个视频');
 const get=(key,d)=>{try{return JSON.parse(localStorage.getItem('boray-guide-'+key))??d}catch{return d}};
 const put=(key,d)=>{try{localStorage.setItem('boray-guide-'+key,JSON.stringify(d))}catch{}};
 const watched=new Set(get('watched',[]).filter(id=>lookup(id)));
@@ -78,7 +141,7 @@ function drawItems(ch){
  const grouping=!trail&&track[0].group!==track.at(-1).group;
  let before='';
  fill('place',pad(track.indexOf(current)+1)+' / '+pad(track.length));
- document.querySelector('.list-head h2').firstChild.textContent=trail?'首次使用 ':'本章视频 ';
+ document.querySelector('.list-head h2').firstChild.textContent=trail?routes.find(r=>r.ids===route).name+' ':'本章视频 ';
  items.innerHTML=track.map(s=>{
    const selected=s===current;
    const group=grouping&&before!==s.group?'<div class="group">'+s.group+'</div>':'';
@@ -99,6 +162,7 @@ function refresh(){
  fill('num','第 '+pad(current.c+1)+' 章');fill('totals',ch.items.length+' 个视频  ·  '+fmt(ch.items.reduce((n,s)=>n+s.seconds,0)));
  fill('heading',ch.title);fill('chapter-desc',ch.description);
  fill('lesson-title',current.title);fill('description',current.description);
+ $('signal').hidden=!signals[id];fill('signal-text',signals[id]||'');
  fill('cover-title',current.title);fill('cover-tag',current.group);
  fill('cover-index',ch.title+'    /    '+pad(current.j+1));fill('cover-length',fmt(current.seconds));
  cover.setAttribute('aria-label','播放演示，'+current.title);
@@ -237,18 +301,38 @@ $('copy').onclick=async()=>{
  fill('copy',success?'已复制':'请手动复制')
 };
 function matches(){
- const norm=v=>v.toLowerCase().replace(/\s+/g,'');
- let q=norm($('query').value);
- const hits=q?all.filter(s=>norm([s.title,s.group,s.description,chapters[s.c].title,...s.ticks.map(t=>t[1])].join(' ')).includes(q)).sort((a,b)=>+norm(b.title).includes(q)- +norm(a.title).includes(q)):['setup-link','auto-record','hist-export','hist-surface','hist-time','log-device','setup-backup-plan'].map(lookup);
- $('matches').innerHTML='<h3>'+(q?'找到 '+hits.length+' 个视频':'常用操作')+'</h3>'+hits.map(s=>'<a href="#'+s.id+'">'+icon('view')+s.title+'<small>'+chapters[s.c].title+'　'+fmt(s.seconds)+'</small></a>').join('')+(hits.length?'':'<p>没有找到匹配的操作。试试“心跳”“VIN”或“合力”。</p>');
+ const norm=v=>v.normalize('NFKC').toLowerCase().replace(/[\s._-]+/g,'');
+ const q=$('query').value.trim().split(/\s+/).map(norm).filter(Boolean);
+ const hits=q.length?all.filter(s=>{
+  const text=norm([s.title,s.group,s.description,chapters[s.c].title,signals[s.id],...s.ticks.map(t=>t[1])].join(' '));
+  return q.every(word=>text.includes(word))||text.includes(q.join(''));
+ }).sort((a,b)=>+norm(b.title).includes(q.join(''))- +norm(a.title).includes(q.join(''))):
+ ['setup-link','setup-grants','auto-record','auto-flags','param-check','hist-export','hist-surface','hist-time','log-export','setup-binding'].map(lookup);
+ $('matches').innerHTML='<h3>'+(q.length?'找到 '+hits.length+' 个视频':'常用操作')+'</h3>'+hits.map(s=>'<a href="#'+s.id+'">'+icon('view')+s.title+'<small>'+chapters[s.c].title+'　'+fmt(s.seconds)+'</small></a>').join('')+(hits.length?'':'<p>未找到匹配的视频。试试“点动”“PS_Read”或“合力”。</p>');
  $('matches').scrollTop=0;
 }
 function find(){openModal('search-dialog');$('query').value='';matches();$('query').focus()}
 $('query').oninput=matches;
 $('query').onkeydown=e=>{if(e.isComposing)return;if(e.key==='Enter')$('matches').querySelector('a')?.click();if(e.key==='ArrowDown'){e.preventDefault();$('matches').querySelector('a')?.focus()}};
-$('route-list').innerHTML=route.map((id,i)=>'<a href="#'+id+'"><span>'+pad(i+1)+'</span>'+lookup(id).title+'<small>'+fmt(lookup(id).seconds)+'</small></a>').join('');
-$('route-play').onclick=()=>{trail=true;navigate(route[0],true,true)};
-$('start').onclick=()=>{menu(false);openModal('route-dialog')};
+function routeMenu(index){
+ routeIndex=index;
+ const {ids,note}=routes[index];
+ Array.from($('route-picker').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+ fill('route-note',note);
+ $('route-list').innerHTML=ids.map((id,i)=>'<a href="#'+id+'"><span>'+pad(i+1)+'</span>'+lookup(id).title+'<small>'+fmt(lookup(id).seconds)+'</small></a>').join('');
+ $('route-list').scrollTop=0;
+ $('route-play').lastChild.textContent='连播 '+ids.length+' 段 · '+fmt(ids.reduce((sec,id)=>sec+lookup(id).seconds,0));
+}
+routes.forEach(({name},index)=>{
+ const b=document.createElement('button');
+ b.textContent=name;b.onclick=()=>routeMenu(index);$('route-picker').appendChild(b);
+});
+function playRoute(id){
+ route=routes[routeIndex].ids;trail=true;
+ navigate(id||route[0],true,true);
+}
+$('route-play').onclick=()=>playRoute();
+$('start').onclick=()=>{menu(false);routeMenu(trail?routes.findIndex(r=>r.ids===route):0);openModal('route-dialog')};
 $('menu-toggle').onclick=$('browse').onclick=()=>menu(true);
 $('menu-close').onclick=$('shade').onclick=()=>menu(false);
 $('qr-open').onclick=()=>share(true);
@@ -264,8 +348,9 @@ document.addEventListener('click',e=>{
  const id=link.hash.slice(1);
  if(!lookup(id))return;
  e.preventDefault();
+ if(link.closest('#route-list')){playRoute(id);return}
  const inList=!!link.closest('#items,#adjacent');
- navigate(id,!!link.closest('#items,#matches,#route-list,#links,#adjacent'),trail&&inList);
+ navigate(id,!!link.closest('#items,#matches,#links,#adjacent'),trail&&inList);
 });
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]'))return;

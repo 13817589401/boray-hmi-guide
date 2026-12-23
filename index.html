@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<meta name="description" content="Boray 机翼测量工装 HMI 操作手册。7 个章节，60 段短视频。跟随真实界面，从连接模拟 PLC、记录测量到查看机翼受力。">
+<meta name="description" content="Boray 机翼测量工装 HMI 视频操作手册。按页面查找操作，或跟随测试路线练习授权、模拟测量、参数读写和受力分析。">
 <title>Boray HMI · 机翼测量工装操作手册</title>
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
@@ -28,10 +28,10 @@
 <div id="shade" hidden></div>
 <div class="shell">
   <aside id="rail" aria-label="手册导航">
-    <div class="rail-top"><span>章节目录</span><button class="square mobile" id="menu-close" aria-label="关闭目录" data-icon="close"></button></div>
+    <div class="rail-top"><span id="course-count">章节目录</span><button class="square mobile" id="menu-close" aria-label="关闭目录" data-icon="close"></button></div>
     <nav id="chapters" aria-label="全部章节"></nav>
     <div class="rail-line"></div>
-    <button id="start" class="route"><span data-icon="route"></span><span><strong>首次使用</strong><small>跟做一次模拟测量</small></span><span data-icon="right"></span></button>
+    <button id="start" class="route"><span data-icon="route"></span><span><strong>按路线跟做</strong><small>测量、激活与调试</small></span><span data-icon="right"></span></button>
     <div class="read-progress">
       <div><span>观看进度</span><span id="watched"></span></div>
       <progress value="0" id="progress"></progress>
@@ -76,6 +76,7 @@
       <section class="notes">
         <div class="lesson-line"><h2 id="lesson-title"></h2><button id="share" class="share"><span data-icon="share"></span>分享</button></div>
         <p id="description"></p>
+        <div id="signal" hidden><strong>点表核对</strong><span id="signal-text"></span></div>
         <div class="steps box">
           <div class="steps-head"><h3>操作步骤</h3><span>点击步骤跳转播放</span></div>
           <ol id="steps"></ol>
@@ -92,7 +93,7 @@
 </div>
 <dialog id="search-dialog" aria-labelledby="search-caption">
   <h2 class="sr" id="search-caption">搜索全部视频</h2>
-  <div class="search-field"><span data-icon="search"></span><input type="search" placeholder="查找视频、步骤或信号，如 StartRecord" id="query" autocomplete="off" aria-label="输入搜索词"><button data-icon="close" aria-label="关闭搜索" class="square dismiss"></button></div>
+  <div class="search-field"><span data-icon="search"></span><input type="search" placeholder="搜索步骤或信号，如 StartRecord" id="query" autocomplete="off" aria-label="输入搜索词"><button data-icon="close" aria-label="关闭搜索" class="square dismiss"></button></div>
   <div id="matches" aria-live="polite"></div>
 </dialog>
 <dialog id="share-dialog" aria-labelledby="share-title">
@@ -103,8 +104,9 @@
   <div class="address"><input id="link" aria-label="分享链接" readonly><button id="copy">复制链接</button></div>
 </dialog>
 <dialog id="route-dialog" aria-labelledby="route-title">
-  <div class="dialog-head"><h2 id="route-title">跟做一次模拟测量</h2><button data-icon="close" class="square dismiss" aria-label="关闭引导"></button></div>
-  <p>准备好 HMI 和本机模拟 PLC。已完成管理员初始化和登录时，可以直接从第 3 步开始。</p>
+  <div class="dialog-head"><h2 id="route-title">按路线跟做</h2><button data-icon="close" class="square dismiss" aria-label="关闭引导"></button></div>
+  <div id="route-picker" role="group" aria-label="测试路线"></div>
+  <p id="route-note"></p>
   <div id="route-list"></div>
   <button id="route-play"><span data-icon="play"></span>按顺序播放</button>
 </dialog>

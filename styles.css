@@ -107,6 +107,8 @@ video{background:#071c42}
 .clip small svg,.done{color:#0e9371;font-size:11px}
 .clip small i{width:3px;height:3px;border-radius:50%;background:#8e9eb7}
 .notes{grid-column:1;grid-row:2;min-width:0}
+#signal{display:flex;gap:12px;align-items:baseline;line-height:1.75;font-size:14px;color:#405b7e;border-left:3px solid #7ca7ef;background:#eef4fd;padding:10px 14px;margin-top:15px;border-radius:0 9px 9px 0;overflow-wrap:anywhere}
+#signal strong{flex:none;color:#1b529b;font-size:13px;font-weight:600}
 .lesson-line{margin:23px 0 8px;justify-content:space-between;gap:10px}
 #lesson-title{font-size:22px;line-height:1.4;letter-spacing:.01em;font-weight:650}
 .share,.choose{gap:6px;font-size:14px;color:#315a93;flex-shrink:0;min-height:32px}
@@ -154,6 +156,12 @@ dialog p{color:var(--body);font-size:14px;line-height:1.75;margin:9px 0 16px}
 .address input{flex:auto;min-width:0;padding:0 12px;height:40px;color:#405775}
 .address button,#route-play{background:#1d60d9;color:white;font-weight:500;min-height:42px;padding:0 15px}
 #route-play{justify-content:center;gap:8px;width:100%;border-radius:10px;margin-top:16px}
+#route-dialog{display:flex;flex-direction:column}
+#route-dialog>*{flex:none}
+#route-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:13px 0 4px}
+#route-picker button{font-size:14px;border:1px solid var(--line);border-radius:8px;min-height:37px;color:var(--body)}
+#route-picker button[aria-pressed=true]{border-color:#91b5fa;background:var(--pale);color:#1553cc;font-weight:600}
+#route-dialog #route-list{flex:1 1 auto;min-height:64px;overflow-y:auto;scrollbar-width:thin;border-block:1px solid #e4ebf5;padding:6px 0}
 #route-list span{display:inline-grid;place-items:center;border-radius:8px;width:26px;height:26px;color:var(--blue);background:#e9f1ff;font-size:13px;flex:none}
 #route-list a{padding:8px 5px}
 @media(hover:hover){
@@ -263,9 +271,20 @@ dialog p{color:var(--body);font-size:14px;line-height:1.75;margin:9px 0 16px}
  #matches small,#route-list small{font-size:11px}
  #matches a{padding:10px 8px;gap:9px}
  #route-list a{font-size:13px;gap:8px}
+ #route-picker button,#route-note{font-size:13px}
+ #signal{display:block;font-size:13px}
+ #signal strong{display:block;margin-bottom:3px}
  dialog{padding:18px}
  footer{font-size:12px}
  }
+@media(max-height:500px) and (min-width:600px){
+ #route-dialog{padding:8px 14px;max-height:95dvh}
+ #route-dialog h2{font-size:16px}
+ #route-picker{grid-template-columns:repeat(6,minmax(0,1fr));margin:2px 0}
+ #route-picker button{font-size:13px;min-height:32px}
+ #route-note{font-size:13px;line-height:1.5;margin:4px 0 7px}
+ #route-play{margin-top:7px;min-height:38px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 #player{aspect-ratio:auto;align-self:start;min-width:0;display:flex;flex-direction:column}
