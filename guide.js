@@ -28,16 +28,16 @@ const all=chapters.flatMap((ch,c)=>ch.items.map((s,j)=>Object.assign(s,{c,j,ch:c
 const lookup=id=>all.find(s=>s.id===id);
 const video=$('video'),cover=$('cover'),player=$('player'),items=$('items');
 const routes=[
- {name:'模拟测量',note:'打开 HMI 与本机模拟 PLC。已登录管理员可从第 3 步连接。练习两路记录，最后按时间核对批次并导出。',ids:[
+ {name:'模拟测量',note:'打开 HMI 与本机模拟 PLC。已登录管理员可从第 3 步连接。练习两台自动记录与一台手动记录并行，最后按工装和时间核对批次并导出。',ids:[
   'setup-activation','setup-admin','setup-link','overview-views','overview-force','auto-modes','auto-choice','auto-lift',
   'auto-record','auto-flags','auto-vin','auto-result','hist-quality','hist-table','hist-export']},
  {name:'逐项激活',note:'用已有管理员账号登录。每次只追加一项，检查前一项仍可用，再验证新入口。三项授权可独立开通。',ids:[
   'setup-activation','setup-login','setup-grants','setup-link','hist-demo','hist-surface','setup-cadgrant','hist-wall',
   'setup-analysisgrant','hist-case','hist-time','hist-raw']},
- {name:'单台调试',note:'仅在本机模拟 PLC 上练习，先结束两路记录。视频中的步长和工作位取自示例，操作时核对当前工装的参数与反馈。',ids:[
+ {name:'单台调试',note:'仅在本机模拟 PLC 上练习，先结束所有记录。练习在同一台工装上读取、复制和确认参数，再核对步长与实际位置。',ids:[
   'setup-link','overview-detail','manual-select','manual-axis','manual-trend','manual-auto','param-copy','param-check','param-save',
   'manual-step','manual-jog','manual-reset','auto-reset']},
- {name:'三维分析',note:'准备好三项扩展。连接模拟器，清除 VIN，停止记录。前半段核对几何与测点，后半段用参考批次复查载荷差异。',ids:[
+ {name:'三维分析',note:'准备好三项扩展。连接模拟器，清除 VIN，停止记录。前半段核对几何与测点，后半段用多工装演示批次复查载荷差异。',ids:[
   'setup-xy','setup-model','setup-point1','setup-point2','hist-demo','hist-query','hist-surface','hist-camera','hist-vectors',
   'hist-slider','hist-wall','hist-layers','hist-focus','hist-case','hist-map','hist-balance','hist-link','hist-time',
   'hist-raw','hist-review','hist-window','hist-gap']},
@@ -49,29 +49,32 @@ const routes=[
 ];
 let route=routes[0].ids,routeIndex=0;
 const signals={
- 'overview-views':'ActPosition 是各轴实际位置。Torque_X、Torque_Y、Torque_Z 是各向读数，HMI 用同一帧的三个分量计算合力。',
- 'overview-filter':'各台 LifeBit 是工装心跳。现场暂按电平变化判断状态，单次读到 0 不足以判定离线。',
- 'overview-limit':'PS_MaxForce_X、PS_MaxForce_Y、PS_MaxForce_Z 对应三向上限。各分量分别按绝对值比较。现场只对已读到有效上限的工装作比较，未着色也可能是缺少上限。',
- 'auto-modes':'AutoMode_Button 和 ManualMode_Button 分别请求自动、手动模式。工装模式看 CurrentMode 回读。',
- 'auto-choice':'WorkSelect 是参与工装数组。现场需先确认起始下标。选中写 1，取消写 0，只写发生变化的位。',
- 'auto-lift':'AutoWork_Button 请求自动顶升，AutoHome_Button 请求自动回原位。写入后回读命令位，实际位置要另看 ActPosition。',
- 'auto-reset':'Reset_Button 发总复位请求。HMI 随后读取工装故障状态，故障位由 PLC 处理。',
- 'auto-record':'StartRecord 由 HMI 持续读取。手动记录由 HMI 独立控制，不修改这个信号。',
- 'auto-flags':'两路共用同一轮采样。StartRecord 只控制自动批次，结束手动记录不会清除 PLC 的信号。',
+ 'overview-views':'ActPosition 是各轴实际位置。CurrentPosition 表示工位，1 为工作位，2 为原位，其他已读到的值表示不在这两个工位。',
+ 'overview-filter':'现场只在工装总故障 Error 和主 PLC 通讯故障 MainCom_error 同时有效时标记该台离线。没有明确在线反馈时显示未知。',
+ 'overview-force':'PLC 返回带正负号的 Torque_X、Torque_Y、Torque_Z。HMI 用同一帧三个分量的平方和开平方，得到合力大小。',
+ 'overview-limit':'各向读数按绝对值与本台 PS_MaxForce_X、Y、Z 比较。现场黄色预警比例由 PLC 提供，变量地址和类型待确认。未读到比例或对应上限时不显示黄色。',
+ 'auto-modes':'AutoMode_Button、ManualMode_Button 分别请求自动、手动模式。命令位按下写 1，松开写 0，两次均回读。是否切换成功请看 CurrentMode。',
+ 'auto-choice':'WorkSelect[1]～[25] 对应工装 01～25，[0] 备用。选中写 1，取消写 0，逐位回读。该名单用于集体动作，每台自动记录由自己的信号控制。',
+ 'auto-lift':'按下「确认」才向 AutoWork_Button（顶升）或 AutoHome_Button（回原位）写 1，松开写 0。命令位回读后还要看 ActPosition（实际位置）。',
+ 'auto-reset':'Reset_Button 发总复位请求。按下写 1，松开写 0。故障是否解除由 PLC 的实际反馈决定。',
+ 'auto-record':'每台工装各有一个 StartRecord。读到 1 开始本台记录，读到 0 正常结束，信号中断则标为中断。现场该位未绑定时仍可使用手动记录。',
+ 'auto-flags':'HMI 最多并行 25 批自动记录和 1 批单台手动记录。每批目标每秒 2 组。同一台的两种记录独立起止，手动记录不写 StartRecord。',
  'auto-vin':'确认 VIN 时向 BodyVIN 写入编号并回读。「清除 VIN」清空本机确认值。',
+ 'auto-result':'每批保存工装号、记录方式、起止时间及采样明细。文件名使用记录方式、工装号和开始时间，VIN 可在批次中查询。',
  'manual-select':'CB_Device_Select 选择工装，CB_Axis_Select 选择操作轴。核对反馈编号 DeviceNO 和工装模式 CurrentMode。',
  'manual-axis':'各轴 SB_Servo 反馈中，AxisWarn 表示驱动报警，Lockout 表示接通禁止，Error 表示组故障。ActWarn 为报警号，ActFault 为故障码。',
  'manual-auto':'CB_WorkAuto_Button 和 CB_HomeAuto_Button 分别请求单台去工作位和回原位。通过 AxisPosOk 核对目标到位。',
  'manual-step':'CB_ForwordManual_Button 请求正向单步，CB_BackwordManual_Button 请求反向单步。步距来自所选轴的 PS_MovementOnce 参数。',
- 'manual-jog':'正向点动位 CB_JogFMaintenance_Button 和反向点动位 CB_JogBMaintenance_Button 按当前电平取反并回读。寻参看 AxisRef 反馈。',
+ 'manual-jog':'正向 CB_JogFMaintenance_Button、反向 CB_JogBMaintenance_Button 均按下写 1、松开写 0，分别回读。寻参后看 AxisRef（参考点反馈）。',
  'manual-reset':'CB_Reset_Button 只向选定工装发复位请求。检查 AxisError（轴故障）及 ActFault（故障码）。',
- 'param-copy':'现场读取时先写入并核对 DeviceSelectNo（参数工装号），等待 PS_Read 刷新。复制只填入修改栏，当前不写 PS_Copy。',
- 'param-check':'PS_Read 是当前工装的共享参数区。切换目标后先读新值，再逐项与保留的修改栏对照。',
- 'param-save':'现场先核对目标，整组写入 PS_Write 并回读核对整组数据，再置位 PS_ComfirOK（参数确认），等 PLC 清位后复核 PS_Read。',
- 'hist-quality':'检查 TorqueSensor_ComStatu（传感器通讯码）和工装在线状态。数据完整性由 HMI 按实际取得的读数判定。',
- 'log-fault':'工装 Error（总故障）有效后解析 ErrorList 的明细位。轴故障码 ActFault 也进入故障日志。',
- 'setup-link':'HMI 只连接一台汇总 PLC。CB.LifeBit 为现场汇总心跳候选，翻转方向与周期需在联调时核实。',
- 'setup-binding':'Data_HMI 主块与各工装反馈块分开配置。主块 DB 号未确认时留空，现场读写须先核实点表。',
+ 'param-copy':'HMI 先核对 DeviceSelectNo（工装号）和 PS_Read（当前参数）。PS_Copy 按下写 1、松开写 0，PLC 把本台当前参数复制到 PS_Write，HMI 回读该区填入修改栏。',
+ 'param-check':'25 台共用一组 PS_Read 和 PS_Write。换台后必须重新选台读取，再执行本台复制。复制不会把 01 号的值写到 02 号。',
+ 'param-save':'HMI 复核工装号，只写 PS_Write 中改动的项目并核对整组。PS_ComfirOK（参数确认）按下写 1、松开写 0，最后从 PS_Read 核对实际参数。',
+ 'hist-quality':'TorqueSensor_ComStatu（传感器通讯码）为 1 表示正常，为 2 表示异常。HMI 按实际取得的三轴坐标和三向力判断数据完整性。',
+ 'log-fault':'工装总故障 Error 有效时，HMI 解析 ErrorList 的明细位。伺服轴故障 AxisError 和故障码 ActFault 独立检查，不能假定与工装明细逐项对应。',
+ 'setup-link':'HMI 只连接一台汇总 PLC。绿灯表示通讯正常，不能据此断定每台工装都在线。PLC 自行处理心跳，HMI 不显示或回写心跳位。',
+ 'setup-heart':'检查最后更新时间和工装数据。恢复通讯后，仍为 1 的自动记录信号会开始新批次，手动记录需重新开始。',
+ 'setup-binding':'Data_HMI 主块为 DB100，工装 01～25 的反馈块依次为 DB101～DB125。每台的 StartRecord 偏移需逐项核实，DBX72.0 仅供演练。',
  'setup-errors':'ErrorList 存放故障位。HMI 根据置位项查找本机故障文本。'
 };
 const links={
